@@ -2,7 +2,7 @@
 
 An interactive web app that shows, step by step, how the Branch and Bound algorithm solves an integer programming problem.
 
-**Live app:** add your GitHub Pages link here (for example `https://your-username.github.io/branch-and-bound/`)
+**Live app:** https://map1105.github.io/branch-n-about/
 
 ## The problem
 
@@ -41,13 +41,13 @@ Plain HTML, CSS and JavaScript, no frameworks and no optimization libraries.
 | File | What it does |
 | --- | --- |
 | `index.html` | Page structure |
-| `css/styles.css` | Styling and responsive layout |
-| `js/simplex.js` | Two phase simplex method written from scratch (Bland's rule, supports ≤, ≥ and = constraints) |
-| `js/branchAndBound.js` | The Branch and Bound engine, one node per step |
-| `js/treeView.js` | Draws the search tree as SVG with a compact tree layout |
-| `js/plotView.js` | Draws the 2D feasible region of the selected node |
-| `js/format.js` | Number formatting and fraction display |
-| `js/app.js` | Connects the engine to the page (controls, panels, editor, log) |
+| `styles.css` | Styling and responsive layout |
+| `simplex.js` | Two phase simplex method written from scratch (Bland's rule, supports ≤, ≥ and = constraints) |
+| `branchAndBound.js` | The Branch and Bound engine, one node per step |
+| `treeView.js` | Draws the search tree as SVG with a compact tree layout |
+| `plotView.js` | Draws the 2D feasible region of the selected node |
+| `format.js` | Number formatting and fraction display |
+| `app.js` | Connects the engine to the page (controls, panels, editor, log) |
 
 ### Algorithm summary
 

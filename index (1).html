@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Branch and Bound Visualizer</title>
+  <meta name="description" content="Interactive, step by step Branch and Bound solver for an integer programming problem.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="wrap">
+
+    <header class="masthead">
+      <h1>Branch and Bound, one node at a time</h1>
+      <p class="lede">Relax the integer problem, branch on a fractional variable, compare every branch against the best integer answer so far, and prune the ones that can’t win. Step through it and click any node to look inside.</p>
+    </header>
+
+    <section class="top-grid">
+      <article class="panel panel-problem" aria-labelledby="formulation-title">
+        <div class="panel-head">
+          <h2 id="formulation-title">Problem formulation</h2>
+          <button class="btn btn-quiet" id="edit-btn" type="button" aria-expanded="false" aria-controls="editor">Edit problem</button>
+        </div>
+        <div id="formulation"></div>
+
+        <form id="editor" class="editor" hidden novalidate>
+          <div class="editor-row editor-objective">
+            <select id="ed-sense" aria-label="Objective direction">
+              <option value="max">Maximize</option>
+              <option value="min">Minimize</option>
+            </select>
+            <span class="ed-math"><var>z</var> =</span>
+            <input type="number" step="any" id="ed-c1" aria-label="Objective coefficient of x1">
+            <span class="ed-math"><var>x</var><sub>1</sub> +</span>
+            <input type="number" step="any" id="ed-c2" aria-label="Objective coefficient of x2">
+            <span class="ed-math"><var>x</var><sub>2</sub></span>
+          </div>
+          <p class="editor-label">Subject to</p>
+          <div id="ed-constraints"></div>
+          <button type="button" class="btn btn-quiet" id="ed-add">Add constraint</button>
+          <p class="editor-note"><var>x</var><sub>1</sub>, <var>x</var><sub>2</sub> ≥ 0 and integer. Two variables keep the feasible region drawable.</p>
+          <p class="editor-error" id="ed-error" role="alert" hidden></p>
+          <div class="editor-actions">
+            <button type="submit" class="btn btn-primary">Solve this problem</button>
+            <button type="button" class="btn" id="ed-cancel">Cancel</button>
+            <button type="button" class="btn btn-quiet" id="ed-default">Restore the assignment problem</button>
+          </div>
+        </form>
+      </article>
+
+      <article class="panel" aria-labelledby="relax-title">
+        <div class="panel-head">
+          <h2 id="relax-title">LP relaxation</h2>
+        </div>
+        <div id="relaxation"></div>
+      </article>
+
+      <article class="panel panel-result" aria-labelledby="result-title">
+        <div class="panel-head">
+          <h2 id="result-title">Final result</h2>
+        </div>
+        <div id="results" aria-live="polite"></div>
+      </article>
+    </section>
+
+    <section class="toolbar" aria-label="Algorithm controls">
+      <div class="toolbar-options">
+        <label class="field">
+          <span>Search order</span>
+          <select id="opt-strategy">
+            <option value="dfs">Depth first</option>
+            <option value="bfs">Breadth first</option>
+            <option value="best">Best bound first</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Branch on</span>
+          <select id="opt-branching">
+            <option value="most">Most fractional variable</option>
+            <option value="first">First fractional variable</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Explore first</span>
+          <select id="opt-first">
+            <option value="down">Round down branch (≤)</option>
+            <option value="up">Round up branch (≥)</option>
+          </select>
+        </label>
+      </div>
+      <div class="toolbar-actions">
+        <button class="btn" id="btn-reset" type="button" title="Start over (R)">Reset</button>
+        <button class="btn" id="btn-back" type="button" title="Undo one step (Left arrow)">Back</button>
+        <button class="btn btn-primary" id="btn-step" type="button" title="Explore the next node (Right arrow)">Step</button>
+        <button class="btn" id="btn-play" type="button" aria-pressed="false" title="Play or pause (P)">Play</button>
+        <button class="btn" id="btn-run" type="button" title="Finish the search">Run to end</button>
+        <label class="field field-speed">
+          <span>Speed</span>
+          <input type="range" id="opt-speed" min="1" max="5" value="3">
+        </label>
+      </div>
+      <p class="status" id="status" aria-live="polite"></p>
+    </section>
+
+    <section class="workspace">
+      <article class="panel panel-tree" aria-labelledby="tree-title">
+        <div class="panel-head">
+          <h2 id="tree-title">Search tree</h2>
+          <div class="zoom" role="group" aria-label="Zoom">
+            <button class="btn btn-icon" id="zoom-out" type="button" aria-label="Zoom out">−</button>
+            <button class="btn btn-small" id="zoom-fit" type="button">Fit</button>
+            <button class="btn btn-icon" id="zoom-in" type="button" aria-label="Zoom in">+</button>
+          </div>
+        </div>
+        <ul class="legend" aria-label="Node colors">
+          <li><span class="sw sw--pending"></span>Waiting to be explored</li>
+          <li><span class="sw sw--branched"></span>Branched</li>
+          <li><span class="sw sw--incumbent"></span>Integer, best so far</li>
+          <li><span class="sw sw--optimal"></span>Optimal</li>
+          <li><span class="sw sw--pruned"></span>Pruned by bound</li>
+          <li><span class="sw sw--infeasible"></span>Infeasible</li>
+        </ul>
+        <div class="tree-scroll" id="tree"></div>
+        <p class="hint">Click a node to inspect it. Keyboard: Right arrow steps, Left arrow goes back, P plays or pauses.</p>
+      </article>
+
+      <div class="side">
+        <article class="panel" aria-labelledby="inspector-title">
+          <div class="panel-head">
+            <h2 id="inspector-title">Node details</h2>
+          </div>
+          <div id="inspector"></div>
+        </article>
+
+        <article class="panel" aria-labelledby="plot-title">
+          <div class="panel-head">
+            <h2 id="plot-title">Feasible region</h2>
+          </div>
+          <div id="plot" class="plot"></div>
+          <ul class="plot-legend">
+            <li><span class="pk pk-node"></span>Region of this node</li>
+            <li><span class="pk pk-orig"></span>Original LP region</li>
+            <li><span class="pk pk-dot"></span>Integer point in this node</li>
+            <li><span class="pk pk-lp"></span>LP optimum</li>
+            <li><span class="pk pk-inc"></span>Incumbent</li>
+            <li><span class="pk pk-obj"></span>Objective line</li>
+          </ul>
+          <p class="caption" id="plot-caption"></p>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="log-title">
+      <div class="panel-head">
+        <h2 id="log-title">Step log</h2>
+      </div>
+      <div class="table-scroll">
+        <table class="log">
+          <thead>
+            <tr>
+              <th scope="col">Step</th>
+              <th scope="col">Node</th>
+              <th scope="col">Bounds at node</th>
+              <th scope="col">LP solution</th>
+              <th scope="col"><var>z</var></th>
+              <th scope="col">Decision</th>
+              <th scope="col">Best integer <var>z</var></th>
+            </tr>
+          </thead>
+          <tbody id="log-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel about" aria-labelledby="about-title">
+      <h2 id="about-title">How the algorithm works</h2>
+      <div class="about-grid">
+        <ol class="about-steps">
+          <li><strong>Relax.</strong> Drop the integer requirement and solve the LP with the simplex method. For a maximization problem, its value is an upper bound on any integer answer.</li>
+          <li><strong>Check the node.</strong> If the LP is infeasible, prune it. If its value can’t beat the incumbent (the best integer answer found so far), prune it by bound. If every variable is already an integer, it becomes the new incumbent.</li>
+          <li><strong>Branch.</strong> Otherwise pick a fractional variable, say <var>x</var><sub>j</sub> = 4.4, and split into two subproblems: <var>x</var><sub>j</sub> ≤ 4 and <var>x</var><sub>j</sub> ≥ 5. No integer point is lost, only the strip in between.</li>
+          <li><strong>Repeat</strong> until there are no open nodes left. The incumbent at that moment is the optimal integer solution.</li>
+        </ol>
+        <div class="about-notes">
+          <p><strong>Search order</strong> decides which open node goes next. Depth first dives quickly to integer answers, breadth first finishes a level before going deeper, and best bound always picks the node with the most promising parent value.</p>
+          <p>The simplex solver and the Branch and Bound logic are written from scratch in JavaScript. No optimization library is used, and the tree is built live from whatever the algorithm creates.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <p>Branch and Bound visualizer for integer programming. Built with HTML, CSS and JavaScript and hosted on GitHub Pages.</p>
+    </footer>
+  </div>
+
+  <script src="format.js"></script>
+  <script src="simplex.js"></script>
+  <script src="branchAndBound.js"></script>
+  <script src="treeView.js"></script>
+  <script src="plotView.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
